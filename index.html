@@ -68,27 +68,32 @@ window.onerror = function() { return true; };
           }
         }
 
-        Object.keys(cloud).forEach(function(k) {
-          if (localStorage.getItem(k) === null) {
-            isSyncing = true;
-            origSetItem(k, cloud[k]);
-            isSyncing = false;
-            localChanged = true;
-          }
-        });
+            Object.keys(cloud).forEach(function(k) {
+      if (k.indexOf('user') !== -1 || k.indexOf('current') !== -1 || k.indexOf('session') !== -1 || k.indexOf('auth') !== -1) return;
+      var cStr = typeof cloud[k] === 'string' ? cloud[k] : JSON.stringify(cloud[k]);
+      if (localStorage.getItem(k) !== cStr) {
+        isSyncing = true;
+        origSetItem(k, cStr);
+        isSyncing = false;
+        localChanged = true;
+      }
+    });
 
-        if (cloudChanged && Object.keys(mergedAll).length > 0) {
-          fetch(API_URL, {
-            method: 'POST',
-            headers: HEADERS,
-            body: JSON.stringify({ room: 'mondial_v8', payload: mergedAll, updated_at: new Date().toISOString() })
-          }).catch(function() {});
-        }
+    if (cloudChanged && Object.keys(mergedAll).length > 0) {
+      fetch(API_URL, {
+        method: 'POST',
+        headers: HEADERS,
+        body: JSON.stringify({ room: 'mondial_v8', payload: mergedAll, updated_at: new Date().toISOString() })
+      }).catch(function() {});
+    }
 
-        if (localChanged) {
-  window.dispatchEvent(new Event('storage'));
-        }
-        
+    if (localChanged) {
+      window.dispatchEvent(new Event('storage'));
+      if (!document.querySelector('input:focus, textarea:focus')) {
+        window.location.reload();
+      }
+    }
+ 
       }).catch(function() {});
   }
 
