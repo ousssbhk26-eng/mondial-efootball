@@ -39,8 +39,8 @@ window.onerror = function() { return true; };
     return localObj !== undefined ? localObj : cloudObj;
   }
 
-  function pushAndPull(allowReload) {
-    fetch(API_URL + '?room=eq.mondial_v7&select=payload', { headers: HEADERS })
+  function syncNow() {
+    fetch(API_URL + '?room=eq.mondial_v8&select=payload', { headers: HEADERS })
       .then(function(r) { return r.json(); })
       .then(function(rows) {
         var cloud = (rows && rows[0] && rows[0].payload) ? rows[0].payload : {};
@@ -81,23 +81,27 @@ window.onerror = function() { return true; };
           fetch(API_URL, {
             method: 'POST',
             headers: HEADERS,
-            body: JSON.stringify({ room: 'mondial_v7', payload: mergedAll, updated_at: new Date().toISOString() })
+            body: JSON.stringify({ room: 'mondial_v8', payload: mergedAll, updated_at: new Date().toISOString() })
           }).catch(function() {});
         }
 
-        if (localChanged && allowReload) {
-          window.location.reload();
+        if (localChanged) {
+          window.dispatchEvent(new Event('storage'));
+          if (!sessionStorage.getItem('r8')) {
+            sessionStorage.setItem('r8', '1');
+            window.location.reload();
+          }
         }
       }).catch(function() {});
   }
 
   localStorage.setItem = function(key, val) {
     origSetItem(key, val);
-    if (!isSyncing) setTimeout(function() { pushAndPull(false); }, 300);
+    if (!isSyncing) setTimeout(syncNow, 200);
   };
 
-  setTimeout(function() { pushAndPull(true); }, 800);
-  setInterval(function() { pushAndPull(true); }, 4000);
+  syncNow();
+  setInterval(syncNow, 3000);
 })();
 </script>
 
