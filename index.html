@@ -86,12 +86,9 @@ window.onerror = function() { return true; };
         }
 
         if (localChanged) {
-          window.dispatchEvent(new Event('storage'));
-          if (!sessionStorage.getItem('r8')) {
-            sessionStorage.setItem('r8', '1');
-            window.location.reload();
-          }
+  window.dispatchEvent(new Event('storage'));
         }
+        
       }).catch(function() {});
   }
 
