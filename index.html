@@ -1,93 +1,87 @@
-<!doctype html><style>
+ <!doctype html><style>
   #root > div > div:first-child { min-height: auto !important; height: auto !important; padding-top: 10px !important; padding-bottom: 10px !important; }
   canvas { height: 140px !important; max-height: 140px !important; }
 </style>
 <script>
 (function() {
-  var s = document.createElement('script');
-  s.src = 'https://' + 'cdn.jsdelivr.net/npm/@supabase/supabase-js@2';
-  s.onload = function() {
-    var SUPABASE_URL = 'https://' + 'imkvtanmdxwpsqgzfruq.supabase.co';
-    var SUPABASE_KEY = 'sb_publishable_zjkM6CDfl5tbrKauu6YRjQ_ZpXytlsT';
-    var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
-    var origSetItem = localStorage.setItem.bind(localStorage);
-    var isSyncing = false;
+  var API_URL = 'https://' + 'imkvtanmdxwpsqgzfruq.supabase.co/rest/v1/app_sync';
+  var API_KEY = 'sb_publishable_zjkM6CDfl5tbrKauu6YRjQ_ZpXytlsT';
+  var HEADERS = {
+    'apikey': API_KEY,
+    'Authorization': 'Bearer ' + API_KEY,
+    'Content-Type': 'application/json',
+    'Prefer': 'resolution=merge-duplicates'
+  };
+  var origSetItem = localStorage.setItem.bind(localStorage);
+  var isSyncing = false;
 
-    function mergeJsonStrings(localStr, cloudStr) {
-      try {
-        var l = JSON.parse(localStr);
-        var c = JSON.parse(cloudStr);
-        if (typeof l === 'object' && l !== null && typeof c === 'object' && c !== null && !Array.isArray(l)) {
-          var res = Object.assign({}, c, l);
-          ['users', 'players', 'posts', 'messages', 'leagueGroups', 'notifications'].forEach(function(arrKey) {
-            if (Array.isArray(c[arrKey]) || Array.isArray(l[arrKey])) {
-              var map = {};
-              (c[arrKey] || []).concat(l[arrKey] || []).forEach(function(item) {
-                var id = item && (item.id || item.email || item.username || JSON.stringify(item));
-                if (id) map[id] = item;
-              });
-              res[arrKey] = Object.values(map);
-            }
-          });
-          if (l.user) res.user = l.user;
-          return JSON.stringify(res);
-        }
-      } catch (e) {}
-      return cloudStr;
-    }
-
-    async function syncFromCloud() {
-      var res = await sb.from('app_sync').select('payload').eq('room', 'global_v3').maybeSingle();
-      if (res.data && res.data.payload) {
-        var changed = false;
-        isSyncing = true;
-        Object.keys(res.data.payload).forEach(function(k) {
-          var cur = localStorage.getItem(k);
-          var merged = cur ? mergeJsonStrings(cur, res.data.payload[k]) : res.data.payload[k];
-          if (cur !== merged) {
-            origSetItem(k, merged);
-            changed = true;
+  function mergeJsonStrings(localStr, cloudStr) {
+    try {
+      var l = JSON.parse(localStr);
+      var c = JSON.parse(cloudStr);
+      if (typeof l === 'object' && l !== null && typeof c === 'object' && c !== null && !Array.isArray(l)) {
+        var res = Object.assign({}, c, l);
+        ['users', 'players', 'posts', 'messages', 'leagueGroups', 'notifications'].forEach(function(arrKey) {
+          if (Array.isArray(c[arrKey]) || Array.isArray(l[arrKey])) {
+            var map = {};
+            (c[arrKey] || []).concat(l[arrKey] || []).forEach(function(item) {
+              var id = item && (item.id || item.email || item.username || JSON.stringify(item));
+              if (id) map[id] = item;
+            });
+            res[arrKey] = Object.values(map);
           }
         });
-        isSyncing = false;
-        if (changed && !sessionStorage.getItem('synced_v3')) {
-          sessionStorage.setItem('synced_v3', '1');
-          window.location.reload();
-        }
+        if (l.user) res.user = l.user;
+        return JSON.stringify(res);
       }
-    }
+    } catch (e) {}
+    return cloudStr;
+  }
 
-    localStorage.setItem = function(key, val) {
-      origSetItem(key, val);
-      if (!isSyncing && key && !key.includes('supabase')) {
-        sb.from('app_sync').select('payload').eq('room', 'global_v3').maybeSingle().then(function(res) {
-          var existing = (res.data && res.data.payload) ? res.data.payload : {};
-          existing[key] = existing[key] ? mergeJsonStrings(val, existing[key]) : val;
-          sb.from('app_sync').upsert({
-            room: 'global_v3',
-            payload: existing,
-            updated_at: new Date().toISOString()
-          }).then();
-        });
-      }
-    };
-
-    syncFromCloud();
-    sb.channel('mondial-live-v3')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'app_sync', filter: 'room=eq.global_v3' }, function(payload) {
-        if (payload.new && payload.new.payload) {
+  function syncFromCloud(reloadIfChanged) {
+    fetch(API_URL + '?room=eq.global_v4&select=payload', { headers: HEADERS })
+      .then(function(r) { return r.json(); })
+      .then(function(rows) {
+        if (rows && rows[0] && rows[0].payload) {
+          var payload = rows[0].payload;
+          var changed = false;
           isSyncing = true;
-          Object.keys(payload.new.payload).forEach(function(k) {
+          Object.keys(payload).forEach(function(k) {
             var cur = localStorage.getItem(k);
-            var merged = cur ? mergeJsonStrings(cur, payload.new.payload[k]) : payload.new.payload[k];
-            origSetItem(k, merged);
+            var merged = cur ? mergeJsonStrings(cur, payload[k]) : payload[k];
+            if (cur !== merged) {
+              origSetItem(k, merged);
+              changed = true;
+            }
           });
           isSyncing = false;
+          if (changed && reloadIfChanged && !sessionStorage.getItem('synced_v4')) {
+            sessionStorage.setItem('synced_v4', '1');
+            window.location.reload();
+          }
         }
-      })
-      .subscribe();
+      }).catch(function() {});
+  }
+
+  localStorage.setItem = function(key, val) {
+    origSetItem(key, val);
+    if (!isSyncing && key && !key.includes('supabase')) {
+      fetch(API_URL + '?room=eq.global_v4&select=payload', { headers: HEADERS })
+        .then(function(r) { return r.json(); })
+        .then(function(rows) {
+          var existing = (rows && rows[0] && rows[0].payload) ? rows[0].payload : {};
+          existing[key] = existing[key] ? mergeJsonStrings(val, existing[key]) : val;
+          return fetch(API_URL, {
+            method: 'POST',
+            headers: HEADERS,
+            body: JSON.stringify({ room: 'global_v4', payload: existing, updated_at: new Date().toISOString() })
+          });
+        }).catch(function() {});
+    }
   };
-  document.head.appendChild(s);
+
+  syncFromCloud(true);
+  setInterval(function() { syncFromCloud(false); }, 4000);
 })();
 </script>
 
