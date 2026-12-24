@@ -4,6 +4,78 @@
   s.src = 'https://' + 'cdn.jsdelivr.net/npm/@supabase/supabase-js@2';
   s.onload = function() {
     var SUPABASE_URL = 'https://' + 'imkvtanmdxwpsqgzfruq.supabase.co';
+    var SUPABASE_KEY = 'sb_publishable_zjkM6CDfl5tbrKauu6YRjQ_ZpXytlsT';
+    var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+    var KEY = 'mondial_efootball_clean_v2';
+    var origSetItem = localStorage.setItem.bind(localStorage);
+    var isSyncing = false;
+
+    async function syncFromCloud() {
+      var res = await sb.from('app_sync').select('payload').eq('room', 'global').maybeSingle();
+      if (res.data && res.data.payload) {
+        var cloud = res.data.payload;
+        var localRaw = localStorage.getItem(KEY);
+        var local = localRaw ? JSON.parse(localRaw) : {};
+        var merged = Object.assign({}, local, cloud, {
+          user: local.user || null,
+          lang: local.lang || 'ar'
+        });
+        var mergedStr = JSON.stringify(merged);
+        if (localRaw !== mergedStr) {
+          isSyncing = true;
+          origSetItem(KEY, mergedStr);
+          isSyncing = false;
+          if (!sessionStorage.getItem('synced_once')) {
+            sessionStorage.setItem('synced_once', '1');
+            window.location.reload();
+          }
+        }
+      }
+    }
+
+    localStorage.setItem = function(key, val) {
+      origSetItem(key, val);
+      if (key === KEY && !isSyncing) {
+        try {
+          var parsed = JSON.parse(val);
+          var sharedData = Object.assign({}, parsed);
+          delete sharedData.user;
+          delete sharedData.lang;
+          sb.from('app_sync').upsert({
+            room: 'global',
+            payload: sharedData,
+            updated_at: new Date().toISOString()
+          }).then();
+        } catch (e) {}
+      }
+    };
+
+    syncFromCloud();
+    sb.channel('mondial-live')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'app_sync', filter: 'room=eq.global' }, function(payload) {
+        if (payload.new && payload.new.payload) {
+          var local = JSON.parse(localStorage.getItem(KEY) || '{}');
+          var merged = Object.assign({}, local, payload.new.payload, {
+            user: local.user || null,
+            lang: local.lang || 'ar'
+          });
+          isSyncing = true;
+          origSetItem(KEY, JSON.stringify(merged));
+          isSyncing = false;
+          window.location.reload();
+        }
+      })
+      .subscribe();
+  };
+  document.head.appendChild(s);
+})();
+</script>
+
+(function() {
+  var s = document.createElement('script');
+  s.src = 'https://' + 'cdn.jsdelivr.net/npm/@supabase/supabase-js@2';
+  s.onload = function() {
+    var SUPABASE_URL = 'https://' + 'imkvtanmdxwpsqgzfruq.supabase.co';
     var SUPABASE_KEY = 'sb_publishable_zjkM6CDfl5tbrKauu6YRjQ_ZpXytIsT';
     var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
