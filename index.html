@@ -1,7 +1,9 @@
 <!doctype html><style>
   #root > div > div:first-child { min-height: auto !important; height: auto !important; padding-top: 10px !important; padding-bottom: 10px !important; }
   canvas { height: 140px !important; max-height: 140px !important; }
+  #dbg-bar { position: fixed; top: 0; left: 0; right: 0; z-index: 999999; background: #000; color: #ff0; font-size: 11px; padding: 3px 8px; text-align: center; direction: ltr; border-bottom: 1px solid #ff0; }
 </style>
+<div id="dbg-bar">Syncing...</div>
 <script>
 window.onerror = function() { return true; };
 (function() {
@@ -10,93 +12,32 @@ window.onerror = function() { return true; };
   var HEADERS = {
     'apikey': API_KEY,
     'Content-Type': 'application/json',
-    'Prefer': 'resolution=merge-duplicates'
+    'Prefer': 'resolution=merge-duplicates,return=representation'
   };
-  var origSetItem = localStorage.setItem.bind(localStorage);
-  var isSyncing = false;
-
-  function deepMerge(localObj, cloudObj) {
-    if (Array.isArray(localObj) && Array.isArray(cloudObj)) {
-      var map = {};
-      cloudObj.concat(localObj).forEach(function(item) {
-        var id = (item && typeof item === 'object') ? (item.id || item.email || item.username || item.uid || item.code || JSON.stringify(item)) : String(item);
-        map[id] = item;
-      });
-      return Object.keys(map).map(function(k) { return map[k]; });
-    }
-    if (localObj && typeof localObj === 'object' && cloudObj && typeof cloudObj === 'object') {
-      var res = Object.assign({}, cloudObj, localObj);
-      Object.keys(res).forEach(function(k) {
-        if (k === 'user' || k === 'currentUser' || k === 'lang' || k === 'activeTab') {
-          res[k] = localObj[k] !== undefined ? localObj[k] : cloudObj[k];
-        } else if (cloudObj[k] !== undefined && localObj[k] !== undefined) {
-          res[k] = deepMerge(localObj[k], cloudObj[k]);
-        }
-      });
-      return res;
-    }
-    return localObj !== undefined ? localObj : cloudObj;
-  }
-
-  function pushAndPull(allowReload) {
-    fetch(API_URL + '?room=eq.mondial_v7&select=payload', { headers: HEADERS })
-      .then(function(r) { return r.json(); })
-      .then(function(rows) {
-        var cloud = (rows && rows[0] && rows[0].payload) ? rows[0].payload : {};
-        var mergedAll = Object.assign({}, cloud);
-        var localChanged = false;
-        var cloudChanged = false;
-
-        for (var i = 0; i < localStorage.length; i++) {
-          var k = localStorage.key(i);
-          if (!k || k.indexOf('supabase') !== -1) continue;
-          var lVal = localStorage.getItem(k);
-          var cVal = cloud[k];
-          var finalVal = lVal;
-          if (cVal) {
-            try {
-              finalVal = JSON.stringify(deepMerge(JSON.parse(lVal), JSON.parse(cVal)));
-            } catch (e) {}
-          }
-          if (finalVal !== cVal) { mergedAll[k] = finalVal; cloudChanged = true; }
-          if (finalVal !== lVal) {
-            isSyncing = true;
-            origSetItem(k, finalVal);
-            isSyncing = false;
-            localChanged = true;
-          }
-        }
-
-        Object.keys(cloud).forEach(function(k) {
-          if (localStorage.getItem(k) === null) {
-            isSyncing = true;
-            origSetItem(k, cloud[k]);
-            isSyncing = false;
-            localChanged = true;
-          }
-        });
-
-        if (cloudChanged && Object.keys(mergedAll).length > 0) {
-          fetch(API_URL, {
-            method: 'POST',
-            headers: HEADERS,
-            body: JSON.stringify({ room: 'mondial_v7', payload: mergedAll, updated_at: new Date().toISOString() })
-          }).catch(function() {});
-        }
-
-        if (localChanged && allowReload) {
-          window.location.reload();
-        }
-      }).catch(function() {});
-  }
-
-  localStorage.setItem = function(key, val) {
-    origSetItem(key, val);
-    if (!isSyncing) setTimeout(function() { pushAndPull(false); }, 300);
+  var log = function(t, c) {
+    var b = document.getElementById('dbg-bar');
+    if (b) { b.textContent = t; if (c) { b.style.color = c; b.style.borderColor = c; } }
   };
 
-  setTimeout(function() { pushAndPull(true); }, 800);
-  setInterval(function() { pushAndPull(true); }, 4000);
+  setTimeout(function() {
+    var dump = {};
+    for (var i = 0; i < localStorage.length; i++) {
+      var k = localStorage.key(i);
+      if (k) dump[k] = localStorage.getItem(k);
+    }
+    fetch(API_URL + '?room=eq.mondial_v7', {
+      method: 'PATCH',
+      headers: HEADERS,
+      body: JSON.stringify({ payload: dump, updated_at: new Date().toISOString() })
+    })
+    .then(function(r) { return r.text().then(function(t) { return r.status + ': ' + t; }); })
+    .then(function(res) {
+      log('PATCH -> ' + res.slice(0, 75), res.indexOf('200') === 0 ? '#0f0' : '#f33');
+    })
+    .catch(function(e) {
+      log('ERR -> ' + e.message, '#f33');
+    });
+  }, 1500);
 })();
 </script>
 
