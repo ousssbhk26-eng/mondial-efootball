@@ -1,5 +1,77 @@
-<!doctype html><script>
+<!doctype html>
+<script>
 (function() {
+  var s = document.createElement('script');
+  s.src = 'https://' + 'cdn.jsdelivr.net/npm/@supabase/supabase-js@2';
+  s.onload = function() {
+    var SUPABASE_URL = 'https://' + 'imkvtanmdxwpsqgzfruq.supabase.co';
+    var SUPABASE_KEY = 'sb_publishable_zjkM6CDfl5tbrKauu6YRjQ_ZpXytlsT';
+    var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+    var origSetItem = localStorage.setItem.bind(localStorage);
+    var isSyncing = false;
+
+    function getAllShared() {
+      var dump = {};
+      for (var i = 0; i < localStorage.length; i++) {
+        var k = localStorage.key(i);
+        if (k && !k.includes('supabase') && !k.includes('user') && !k.includes('auth') && !k.includes('lang')) {
+          dump[k] = localStorage.getItem(k);
+        }
+      }
+      return dump;
+    }
+
+    async function syncFromCloud() {
+      var res = await sb.from('app_sync').select('payload').eq('room', 'global_v2').maybeSingle();
+      if (res.data && res.data.payload && Object.keys(res.data.payload).length > 0) {
+        var changed = false;
+        isSyncing = true;
+        Object.keys(res.data.payload).forEach(function(k) {
+          if (localStorage.getItem(k) !== res.data.payload[k]) {
+            origSetItem(k, res.data.payload[k]);
+            changed = true;
+          }
+        });
+        isSyncing = false;
+        if (changed && !sessionStorage.getItem('synced_v2')) {
+          sessionStorage.setItem('synced_v2', '1');
+          window.location.reload();
+        }
+      }
+    }
+
+    localStorage.setItem = function(key, val) {
+      origSetItem(key, val);
+      if (!isSyncing && key && !key.includes('supabase') && !key.includes('user') && !key.includes('auth') && !key.includes('lang')) {
+        var dump = getAllShared();
+        if (Object.keys(dump).length > 0) {
+          sb.from('app_sync').upsert({
+            room: 'global_v2',
+            payload: dump,
+            updated_at: new Date().toISOString()
+          }).then();
+        }
+      }
+    };
+
+    syncFromCloud();
+    sb.channel('mondial-live-v2')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'app_sync', filter: 'room=eq.global_v2' }, function(payload) {
+        if (payload.new && payload.new.payload) {
+          isSyncing = true;
+          Object.keys(payload.new.payload).forEach(function(k) {
+            origSetItem(k, payload.new.payload[k]);
+          });
+          isSyncing = false;
+          window.location.reload();
+        }
+      })
+      .subscribe();
+  };
+  document.head.appendChild(s);
+})();
+</script>
+
   var s = document.createElement('script');
   s.src = 'https://' + 'cdn.jsdelivr.net/npm/@supabase/supabase-js@2';
   s.onload = function() {
