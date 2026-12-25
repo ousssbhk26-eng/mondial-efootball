@@ -68,17 +68,15 @@ window.onerror = function() { return true; };
           }
         }
 
-            Object.keys(cloud).forEach(function(k) {
-      if (k.indexOf('users') === -1 && k.indexOf('leagues') === -1 && k.indexOf('matches') === -1 && k.indexOf('chat') === -1 && k.indexOf('tournaments') === -1) return;
-      var cStr = typeof cloud[k] === 'string' ? cloud[k] : JSON.stringify(cloud[k]);
-      if (localStorage.getItem(k) !== cStr) {
+                Object.keys(cloud).forEach(function(k) {
+      if (localStorage.getItem(k) === null) {
         isSyncing = true;
-        origSetItem(k, cStr);
+        origSetItem(k, typeof cloud[k] === 'string' ? cloud[k] : JSON.stringify(cloud[k]));
         isSyncing = false;
         localChanged = true;
       }
     });
-
+        
     if (cloudChanged && Object.keys(mergedAll).length > 0) {
       fetch(API_URL, {
         method: 'POST',
