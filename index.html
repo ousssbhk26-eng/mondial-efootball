@@ -68,32 +68,26 @@ window.onerror = function() { return true; };
           }
         }
 
-                Object.keys(cloud).forEach(function(k) {
-      if (localStorage.getItem(k) === null) {
-        isSyncing = true;
-        origSetItem(k, typeof cloud[k] === 'string' ? cloud[k] : JSON.stringify(cloud[k]));
-        isSyncing = false;
-        localChanged = true;
-      }
-    });
-        
-    if (cloudChanged && Object.keys(mergedAll).length > 0) {
-      fetch(API_URL, {
-        method: 'POST',
-        headers: HEADERS,
-        body: JSON.stringify({ room: 'mondial_v8', payload: mergedAll, updated_at: new Date().toISOString() })
-      }).catch(function() {});
-    }
+        Object.keys(cloud).forEach(function(k) {
+          if (localStorage.getItem(k) === null) {
+            isSyncing = true;
+            origSetItem(k, typeof cloud[k] === 'string' ? cloud[k] : JSON.stringify(cloud[k]));
+            isSyncing = false;
+            localChanged = true;
+          }
+        });
 
-    if (localChanged) {
-      window.dispatchEvent(new Event('storage'));
-    }
+        if (cloudChanged && Object.keys(mergedAll).length > 0) {
+          fetch(API_URL, {
+            method: 'POST',
+            headers: HEADERS,
+            body: JSON.stringify({ room: 'mondial_v8', payload: mergedAll, updated_at: new Date().toISOString() })
+          }).catch(function() {});
+        }
 
-      if (!document.querySelector('input:focus, textarea:focus')) {
-        window.location.reload();
-      }
-    }
- 
+        if (localChanged) {
+          window.dispatchEvent(new Event('storage'));
+        }
       }).catch(function() {});
   }
 
@@ -103,6 +97,7 @@ window.onerror = function() { return true; };
   };
 
   syncNow();
+
   setInterval(syncNow, 3000);
 })();
 </script>
