@@ -69,7 +69,7 @@ window.onerror = function() { return true; };
         }
 
             Object.keys(cloud).forEach(function(k) {
-      if (k.indexOf('user') !== -1 || k.indexOf('current') !== -1 || k.indexOf('session') !== -1 || k.indexOf('auth') !== -1) return;
+      if (k.indexOf('users') === -1 && k.indexOf('leagues') === -1 && k.indexOf('matches') === -1 && k.indexOf('chat') === -1 && k.indexOf('tournaments') === -1) return;
       var cStr = typeof cloud[k] === 'string' ? cloud[k] : JSON.stringify(cloud[k]);
       if (localStorage.getItem(k) !== cStr) {
         isSyncing = true;
@@ -89,6 +89,8 @@ window.onerror = function() { return true; };
 
     if (localChanged) {
       window.dispatchEvent(new Event('storage'));
+    }
+
       if (!document.querySelector('input:focus, textarea:focus')) {
         window.location.reload();
       }
